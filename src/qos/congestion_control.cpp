@@ -92,6 +92,9 @@ NetworkControlUpdate CongestionControl::SetRelayPath(bool relay_path,
   const DataRate start =
       DataRate::BitsPerSec(relay_path ? starting_bitrates_.relay_bps
                                       : starting_bitrates_.direct_bps);
+  const DataRate min_rate = normalized_host_direct
+      ? std::min(start, DataRate::BitsPerSec(4'000'000))
+      : DataRate::BitsPerSec(300'000);
   bandwidth_estimation_->OnRouteChange(
       relay_path ? relay_config_.loss_recovery_max_increase : 1.3);
   if (relay_path) {
@@ -109,6 +112,7 @@ NetworkControlUpdate CongestionControl::SetRelayPath(bool relay_path,
              relay_config_.failed_probe_backoff_ms);
   }
   if (initial_constraints_) {
+    initial_constraints_->min_data_rate = min_rate;
     initial_constraints_->starting_rate = start;
     return update;
   }
@@ -135,7 +139,7 @@ NetworkControlUpdate CongestionControl::SetRelayPath(bool relay_path,
   encoding_rate_ratio_ = 1.0;
   TargetRateConstraints constraints;
   constraints.at_time = at_time;
-  constraints.min_data_rate = min_data_rate_;
+  constraints.min_data_rate = min_rate;
   constraints.max_data_rate = max_data_rate_;
   constraints.starting_rate = start;
   update.probe_cluster_configs = ResetConstraints(constraints);
